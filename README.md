@@ -163,6 +163,23 @@ Credential files are blocked by an explicit guard in `sync.sh` even if they some
 become tracked. Tracked files that are absent on the current machine are reported and
 skipped, never auto-untracked — for those, the repo is the only remaining copy.
 
+### Per-machine skip lists (`hosts/`)
+
+Two machines share this repo: the **ThinkPad** (laptop) and the **ASUS desktop**. Both
+have hostname `berni`, so `hosts/lib.sh` picks the profile by hardware: DMI says ThinkPad
+→ `thinkpad`, otherwise `desktop` (override with `DOTFILES_HOST=<name>`).
+
+`hosts/<profile>.skip` lists repo paths that machine **never syncs in either direction**:
+`sync.sh` won't copy them into the repo and `install.sh` won't overwrite them. Format:
+one path per line, `#` comments, globs (`.config/cliamp/playlists/*`) and directories
+with a trailing slash (`etc/`). Both scripts print the detected profile.
+
+- `desktop.skip`: monitors.lua, git config, Claude settings.json + marketplace
+  timestamps, cliamp playlists, nvim lazy-lock, `etc/` (ThinkPad hardware), `packages/`
+- `thinkpad.skip`: empty — the shared configs are authored there
+
+To keep a file machine-local, add its repo path to that machine's `.skip` file.
+
 ---
 
 ## System

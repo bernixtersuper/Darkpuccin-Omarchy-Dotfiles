@@ -41,6 +41,14 @@ if $NEW_MACHINE; then
   SKIPS+=("${HARDWARE_SPECIFIC[@]}")
 fi
 
+# Per-machine skip list (hosts/<profile>.skip): paths this machine keeps its
+# own version of. See hosts/lib.sh for how the profile is detected.
+# shellcheck source=hosts/lib.sh
+source "$DOTFILES/hosts/lib.sh"
+load_host_skips "$DOTFILES"
+SKIPS+=("${HOST_SKIPS[@]}")
+echo "Machine profile: $HOST_NAME (hosts/$HOST_NAME.skip)"
+
 BACKUP_DIR="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 
 confirm() {
@@ -264,9 +272,13 @@ fi
 # from loading, so this is opt-in and separate from everything else.
 if [[ -d "$DOTFILES/etc" ]] && confirm "Install etc/ hardware tweaks to /etc/ (needs sudo; ThinkPad-specific)?"; then
   if $DRY_RUN; then
-    (cd "$DOTFILES/etc" && find . -type f | sed 's|^\./|  would install -> /etc/|')
+    (cd "$DOTFILES/etc" && find . -type f -printf '%P\n') | while read -r rel; do
+      host_skipped "etc/$rel" && { echo "  skipped (host): /etc/$rel"; continue; }
+      echo "  would install -> /etc/$rel"
+    done
   else
     (cd "$DOTFILES/etc" && find . -type f -printf '%P\n') | while read -r rel; do
+      host_skipped "etc/$rel" && { echo "  skipped (host): /etc/$rel"; continue; }
       sudo install -D -o root -g root -m 644 "$DOTFILES/etc/$rel" "/etc/$rel"
       echo "  -> /etc/$rel"
     done
@@ -282,7 +294,9 @@ fi
 # subset. --needed means already-installed packages are left alone. Omarchy's
 # own packages are in this list too, so on a fresh Omarchy box most of it is
 # already satisfied and this just fills in the extras.
-if [[ -f "$DOTFILES/packages/pacman-explicit.txt" ]] && confirm "Install packages from packages/ (needs sudo + AUR helper)?"; then
+if host_skipped packages/pacman-explicit.txt; then
+  echo "  skipped (host): packages/"
+elif [[ -f "$DOTFILES/packages/pacman-explicit.txt" ]] && confirm "Install packages from packages/ (needs sudo + AUR helper)?"; then
   if $DRY_RUN; then
     echo "  would install $(wc -l < "$DOTFILES/packages/pacman-explicit.txt") explicit packages"
     echo "  ($(wc -l < "$DOTFILES/packages/aur.txt") of them from the AUR)"

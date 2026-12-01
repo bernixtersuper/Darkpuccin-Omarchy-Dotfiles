@@ -1,0 +1,3 @@
+# ThinkPad E14 Gen 7 (laptop). Paths this machine never syncs in either direction.
+# The repo's shared configs were authored here, so nothing is excluded yet.
+# Add paths here for anything that should stay ThinkPad-only.

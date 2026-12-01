@@ -85,6 +85,23 @@ backed up first.
 `etc/` and `keyd/` write outside `$HOME` and need `sudo` — run from a real terminal, and
 expect separate prompts for those sections.
 
+### Per-machine skip lists (`hosts/`)
+
+Two machines share this repo: the **ThinkPad** (laptop) and the **ASUS desktop**. Both
+have hostname `berni`, so `hosts/lib.sh` picks the profile by hardware: DMI says ThinkPad
+→ `thinkpad`, otherwise `desktop` (override with `DOTFILES_HOST=<name>`).
+
+`hosts/<profile>.skip` lists repo paths that machine **never syncs in either direction**:
+`sync.sh` won't copy them into the repo and `install.sh` won't overwrite them. Format:
+one path per line, `#` comments, globs (`.config/cliamp/playlists/*`) and directories
+with a trailing slash (`etc/`). Both scripts print the detected profile.
+
+- `desktop.skip`: monitors.lua, git config, Claude settings.json + marketplace
+  timestamps, cliamp playlists, nvim lazy-lock, `etc/` (ThinkPad hardware), `packages/`
+- `thinkpad.skip`: empty — the shared configs are authored there
+
+To keep a file machine-local, add its repo path to that machine's `.skip` file.
+
 ## Common Tasks
 
 ### Sync live configs to the repo, commit, and push

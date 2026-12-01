@@ -7,6 +7,12 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Per-machine skip list (hosts/<profile>.skip) -- see hosts/lib.sh.
+# shellcheck source=hosts/lib.sh
+source "$REPO/hosts/lib.sh"
+load_host_skips "$REPO"
+echo "  machine: $HOST_NAME (${#HOST_SKIPS[@]} skip rule(s) from hosts/$HOST_NAME.skip)"
+
 DRY_RUN=0
 COMMIT=0
 for arg in "$@"; do
@@ -76,7 +82,9 @@ live_path() {
 }
 
 # Regenerate generated manifests (not copied from a live path).
-if command -v pacman >/dev/null 2>&1; then
+if host_skipped packages/pacman-explicit.txt; then
+  echo "  packages: skipped on $HOST_NAME"
+elif command -v pacman >/dev/null 2>&1; then
   mkdir -p "$REPO/packages"
   if [[ $DRY_RUN -eq 0 ]]; then
     pacman -Qqe > "$REPO/packages/pacman-explicit.txt"
@@ -86,6 +94,7 @@ if command -v pacman >/dev/null 2>&1; then
 fi
 
 changed=0
+hostskip=0
 missing=0
 blocked=0
 missing_list=()
@@ -94,6 +103,11 @@ while IFS= read -r file; do
   if is_secret "$file"; then
     echo "  BLOCKED (secret, never synced): $file"
     blocked=$((blocked + 1))
+    continue
+  fi
+
+  if host_skipped "$file"; then
+    hostskip=$((hostskip + 1))
     continue
   fi
 
@@ -124,6 +138,7 @@ done < <(cd "$REPO" && git ls-files)
 
 echo ""
 [[ $blocked -gt 0 ]] && echo "  $blocked secret file(s) blocked"
+[[ $hostskip -gt 0 ]] && echo "  $hostskip file(s) skipped for this machine (hosts/$HOST_NAME.skip)"
 if [[ $missing -gt 0 ]]; then
   echo "  $missing tracked file(s) not present on this machine (skipped, still in repo):"
   if [[ "${VERBOSE:-0}" == "1" ]]; then

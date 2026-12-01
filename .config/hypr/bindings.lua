@@ -55,12 +55,24 @@ o.bind("SUPER + SHIFT + A", "Move window to previous workspace", hl.dsp.window.m
 -- Window management
 -- ---------------------------------------------------------------------------
 
+-- SUPER+W closes the window, except in Steam games (class steam_app_<id>),
+-- where it's too easy to hit by accident mid-game.
+hl.unbind("SUPER + W") -- was: Close window
+o.bind("SUPER + W", "Close window (not games)", function()
+  local window = hl.get_active_window()
+  if window and (window.class or ""):match("^steam_app_") then
+    hl.exec_cmd("notify-send 'SUPER+W blocked' 'Not closing the game'")
+    return
+  end
+  hl.dispatch(hl.dsp.window.close())
+end)
+
 hl.unbind("SUPER + ALT + F") -- was: Full width
 o.bind("SUPER + D", "Full width", hl.dsp.window.fullscreen({ mode = "maximized" }))
 
--- Native dispatcher; the old config shelled out to a nonexistent
--- `forcekillactive` binary, so this binding never actually worked.
--- o.bind("SUPER + Q", "Force kill active", hl.dsp.window.kill())
+-- Force kill the active window, games included (SUPER+W skips those). Replaces
+-- the old SUPER+Q bind, which shelled out to a nonexistent `forcekillactive`.
+o.bind("SUPER + CTRL + SHIFT + W", "Force kill window", hl.dsp.window.kill())
 
 -- ---------------------------------------------------------------------------
 -- Applications
