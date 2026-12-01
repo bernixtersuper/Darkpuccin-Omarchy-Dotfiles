@@ -146,8 +146,11 @@ pipewire-jack
 pipewire-pulse
 plocate
 postgresql-libs
+python-evdev
 python-gobject
+python-pip
 python-poetry-core
+python-websockets
 qbittorrent
 qemu-user-static-binfmt
 qreator

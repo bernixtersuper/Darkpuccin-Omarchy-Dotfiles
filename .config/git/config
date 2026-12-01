@@ -32,3 +32,6 @@
 [credential "https://gist.github.com"]
 	helper = 
 	helper = !/home/berni/.local/share/mise/installs/gh/2.103.3/gh_2.103.3_linux_amd64/bin/gh auth git-credential
+[user]
+	name = Bernardo Ortiz
+	email = bortiz@itba.edu.ar

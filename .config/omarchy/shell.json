@@ -10,7 +10,14 @@
         },
         {
           "id": "omarchy.indicators",
-          "items": ["PasswordlessSudo", "ScreenRecording", "RemoteSession", "Reminder", "Dnd", "StayAwake"]
+          "items": [
+            "PasswordlessSudo",
+            "ScreenRecording",
+            "RemoteSession",
+            "Reminder",
+            "Dnd",
+            "StayAwake"
+          ]
         },
         {
           "id": "berni.nightlight-gauge"

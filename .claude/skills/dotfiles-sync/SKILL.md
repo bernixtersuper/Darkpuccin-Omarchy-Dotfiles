@@ -1,183 +1,192 @@
----
-name: dotfiles-sync
-description: >
-  Manage Berni's Darkpuccin Omarchy Dotfiles repo. Use when syncing live configs
-  back to the repo, installing dotfiles on a new machine, adding new config files
-  to the repo, committing dotfile changes, or explaining the repo structure.
-  Triggers: "sync my dotfiles", "commit my configs", "update the dotfiles repo",
-  "add this config to my dotfiles", "install dotfiles", "push my config changes".
----
-
 # Dotfiles Sync Skill
 
 Manages Berni's personal Omarchy dotfiles repo.
 
-**Repo:** `/home/berni/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles`
+**Repo:** `~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles`
 **Remote:** `https://github.com/bernixtersuper/Darkpuccin-Omarchy-Dotfiles`
+
+> **Omarchy 4.x.** Hyprland is configured in Lua (`hypr/*.lua`). The bar and notifications
+> are the **Omarchy shell** (Quickshell), not Waybar/Walker/Mako/Swayosd — those are gone.
+> Themes are `colors.toml` + generated per-app files, not hand-edited `waybar.css`/
+> `walker.css`/`mako.ini`. If anything below looks like it's describing the old stack,
+> verify against the live repo before trusting it — Omarchy has changed shape before.
 
 ## Repo Structure
 
-The repo mirrors the home directory layout plus top-level theme dirs:
+Mirrors the home directory layout 1:1, plus a couple of system paths:
 
 ```
 ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles/
 ├── .config/                  # mirrors ~/.config/
-├── .local/                   # mirrors ~/.local/
+│   ├── hypr/                 # bindings.lua, looknfeel.lua, scripts/, shaders/, ...
+│   └── omarchy/
+│       ├── themes/           # hatsune-miku, neon-blade-runner, catppuccin-dark,
+│       │                     #   golden-exposure -- each a colors.toml + generated
+│       │                     #   per-app files (hyprland.lua, btop.theme, icons.theme,
+│       │                     #   neovim.lua, vscode.json, preview.png, backgrounds/)
+│       └── plugins/          # berni.* Omarchy shell bar plugins
+├── .local/
+│   ├── bin/                  # personal scripts (claude-uri, parse-to-md, ...)
 │   └── share/
 │       ├── fonts/            # CaskaydiaMono, Yu Mincho
 │       └── omarchy/
-│           ├── bin/          # omarchy bin patches (not yet upstream)
-│           └── default/hypr/toggles/   # hyprland toggle configs
-├── .bashrc
-├── install.sh                # home <- repo  (apply on a new machine)
-├── commit.sh                 # repo <- home  (save live changes back)
-├── hatsune-miku/             # theme source (also in .config/omarchy/themes/)
-├── catppuccin-dark/          # theme source
-├── neon-blade-runner/        # theme source
-└── README.md
+│           ├── bin/                      # omarchy bin patches, not yet upstream
+│           └── default/hypr/toggles/      # matching Lua toggle configs
+├── .claude/                  # skills, settings (not credentials -- see below)
+├── Music/
+├── etc/                      # -> /etc/ (ThinkPad E14 Gen 7-specific)
+├── keyd/                     # -> /etc/keyd/ (needs sudo, see below)
+├── zen/                      # -> active Zen browser profile (see below)
+├── packages/                 # generated: pacman-explicit.txt, aur.txt
+├── .bashrc, .bash_profile
+├── sync.sh                   # live -> repo
+├── install.sh                # repo -> live
+└── README.md                 # kept accurate; prefer it over this file if they conflict
 ```
+
+`.stow-local-ignore` is a leftover from a pre-`sync.sh`/`install.sh` GNU Stow setup —
+ignore it, nothing here uses Stow anymore.
 
 ## Key Scripts
 
-### `install.sh` -- new machine setup
-Syncs repo into `$HOME`. Prompts before each section (`.config/`, `.local/`, `.bashrc`).
-Also makes omarchy bin scripts executable and rebuilds font cache.
+### `sync.sh` — live → repo
+
+Only touches files git already tracks; **never adds new ones, never writes to live**.
+Blocks known secret paths (`~/.claude/.credentials.json`, `~/.claude.json`,
+`.claude/history.jsonl`, Zen profile DBs, `/var/lib/iwd/*.8021x`) via an explicit guard
+even if one somehow gets tracked.
 
 ```bash
 cd ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles
-./install.sh
+./sync.sh --dry-run     # show changes, write nothing
+./sync.sh                # sync
+./sync.sh --commit       # sync + auto-commit
+VERBOSE=1 ./sync.sh      # itemize every tracked file missing on this machine
 ```
 
-### `commit.sh` -- save live changes back to repo
-Syncs `$HOME` back into the repo using `rsync --existing` (only updates already-tracked files,
-safe against accidentally leaking new sensitive configs). Shows `git status`, then
-prompts for a commit message.
+Regenerates `packages/pacman-explicit.txt` and `packages/aur.txt` from the installed
+package list every run. Tracked files absent on the current machine are reported and
+skipped — never auto-untracked, since for those the repo is the only remaining copy.
+
+To push after syncing: `git -C ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles push`.
+
+### `install.sh` — repo → live
+
+Installs tracked files onto a machine. Prompts per section; overwritten live files get
+backed up first.
 
 ```bash
-cd ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles
-./commit.sh
+./install.sh                            # interactive
+./install.sh --new-machine               # skips monitors.lua (hardware-specific)
+./install.sh --skip .config/hypr/monitors.lua
+./install.sh --dry-run                   # preview only
 ```
+
+`etc/` and `keyd/` write outside `$HOME` and need `sudo` — run from a real terminal, and
+expect separate prompts for those sections.
 
 ## Common Tasks
 
-### Sync live configs to repo and commit
+### Sync live configs to the repo, commit, and push
 
 ```bash
-cd ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles && ./commit.sh
+cd ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles
+./sync.sh
+git status --short   # review before committing anything sync.sh didn't already touch
+git add -A
+git commit -m "..."
+git push
 ```
 
-After committing, push:
+### Add a new config file that isn't tracked yet
+
+`sync.sh` only *updates* files git already tracks — a brand new file needs to be added
+to the repo once, by hand, before `sync.sh` will maintain it:
 
 ```bash
-git -C ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles push
+mkdir -p ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles/.config/foo
+cp ~/.config/foo/bar.conf ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles/.config/foo/bar.conf
+cd ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles && git add .config/foo/bar.conf
 ```
 
-### Add a new config file to the repo
+After that, `sync.sh` picks it up like any other tracked file.
 
-1. Identify the file path under `$HOME` (e.g. `~/.config/foo/bar.conf`)
-2. Create the mirrored path in the repo: `.config/foo/bar.conf`
-3. Copy the live file in: `cp ~/.config/foo/bar.conf ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles/.config/foo/bar.conf`
-4. Run `commit.sh` to commit it (it will be picked up by `rsync --existing` on future syncs)
+### Add an omarchy bin patch (a script not yet merged upstream)
 
-### Add an omarchy bin patch (script not yet merged upstream)
-
-Scripts go in `.local/share/omarchy/bin/` in the repo. The lua toggle config (if any) goes in
-`.local/share/omarchy/default/hypr/toggles/`.
-
-After adding, mark executable:
+Scripts go in `.local/share/omarchy/bin/` in the repo; a matching Lua toggle config (if
+any) goes in `.local/share/omarchy/default/hypr/toggles/`. Current example:
+`omarchy-hyprland-window-condensed-toggle` (condensed mode: no gaps, borders hidden on
+single-window workspaces) with its toggle at
+`.local/share/omarchy/default/hypr/toggles/window-condensed.lua`.
 
 ```bash
 chmod +x ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles/.local/share/omarchy/bin/<script-name>
 ```
 
-`install.sh` will automatically mark all bin scripts executable when deploying.
+`install.sh` marks every bin-patch script executable automatically when deploying.
 
 ### Apply dotfiles to a fresh machine
 
 ```bash
 git clone https://github.com/bernixtersuper/Darkpuccin-Omarchy-Dotfiles.git ~/dotfiles
 cd ~/dotfiles
-./install.sh
-# then apply a theme:
+./install.sh --new-machine
 omarchy theme set "Catppuccin Dark"
 ```
 
-### Check what would change before syncing
+Then: write a fresh `~/.config/hypr/monitors.lua` for that machine's actual monitors
+(skipped by `--new-machine`); for keyd and Zen, see below.
+
+## Theming
+
+Omarchy 4's theme format: a theme is `colors.toml` (accent, selection, muted,
+background, foreground, the ANSI 16, `mode`) plus a handful of files Omarchy *generates*
+from it via templates in `/usr/share/omarchy/default/themed/` — `hyprland.lua`,
+`btop.theme`, `icons.theme`, `neovim.lua`, `vscode.json`. **Do not hand-edit per-app
+theme files** (there is no `waybar.css`/`walker.css`/`mako.ini`/`swayosd.css` anymore —
+Omarchy 4 doesn't read them). To recolor a theme: edit `colors.toml`, then
+`omarchy theme set <name>` to regenerate and apply everything else. See the `omarchy`
+skill's `theming.md` for the full template/override mechanics.
+
+Current themes: Hatsune Miku (teal/cyan), Neon Blade Runner (hot pink/magenta),
+Catppuccin Dark (Mocha, darker twist), Golden Exposure (warm amber/gold).
+
+## keyd
+
+`keyd/` in the repo mirrors `/etc/keyd/` and needs manual, sudo'd setup on a new machine
+(not handled by `install.sh`'s normal flow, though it does prompt for this section):
 
 ```bash
-cd ~/Desktop/Dev/Darkpuccin-Omarchy-Dotfiles
-rsync -a --existing --no-perms --dry-run "$HOME/.config/" .config/
-rsync -a --existing --no-perms --dry-run "$HOME/.local/" .local/
+sudo cp keyd/keyboard.conf /etc/keyd/keyboard.conf && sudo keyd reload
+sudo cp keyd/thinkpad.conf /etc/keyd/thinkpad.conf && sudo keyd reload   # ThinkPad only
 ```
 
-## What Lives Where
+- `keyboard.conf` — CapsLock-as-nav-modifier layer (Caps+HJKL = arrows, Caps+[/] = Home/End, etc.)
+- `thinkpad.conf` — ThinkPad media-button remapping (`17aa:5054`)
 
-| Config | Repo path | Live path |
-|--------|-----------|-----------|
-| Hyprland | `.config/hypr/` | `~/.config/hypr/` |
-| Waybar | `.config/waybar/` | `~/.config/waybar/` |
-| Ghostty | `.config/ghostty/config` | `~/.config/ghostty/config` |
-| Neovim | `.config/nvim/` | `~/.config/nvim/` |
-| Omarchy themes | `.config/omarchy/themes/` | `~/.config/omarchy/themes/` |
-| uwsm env | `.config/uwsm/` | `~/.config/uwsm/` |
-| Fonts | `.local/share/fonts/` | `~/.local/share/fonts/` |
-| Omarchy bin patches | `.local/share/omarchy/bin/` | `~/.local/share/omarchy/bin/` |
-| Hyprland toggles | `.local/share/omarchy/default/hypr/toggles/` | `~/.local/share/omarchy/default/hypr/toggles/` |
-| bashrc | `.bashrc` | `~/.bashrc` |
+## Zen browser
 
-## Theme Color Conventions
+`zen/` installs into the *active* Zen profile
+(`~/.config/zen/<random>.Default (release)/`); the profile directory name is random per
+machine, so `install.sh` resolves it at runtime — launch Zen once first to create a
+profile, then run `install.sh` and answer yes at the Zen prompt. Restart Zen afterward so
+`user.js` is picked up.
 
-These themes use a consistent color role convention. When editing any theme file, follow this:
+Only `user.js`, `zen-themes.json`, `zen-keyboard-shortcuts.json`, `containers.json`,
+`search.json.mozlz4`, and `chrome/` (hand-written CSS) travel. The live profile itself is
+gitignored (passwords, cookies, keys) — bookmarks, extensions, and open tabs are **not**
+in this repo; use Zen Sync for those.
 
-| Role | Value | Where it appears |
-|------|-------|-----------------|
-| **Regular text / foreground** | `#ffffff` | waybar.css `@define-color foreground`, walker.css `@define-color text` + `foreground`, ghostty.conf `foreground`, alacritty.toml `foreground` + `bright_foreground` + `bright.white`, kitty.conf `foreground` + `color15`, mako.ini `text-color`, swayosd.css label/image, starship.toml `text`, btop `main_fg` + `title` + `graph_text` |
-| **Dimmed text** | dim variant (e.g. `#758494`) | `dim_foreground`, `inactive_tab_foreground`, btop `inactive_fg` |
-| **Accent / primary** | theme accent (e.g. `#e8609a` for neon pink) | cursors, selections, borders, active tabs, highlights |
-| **On-accent text** | `#000000` | `text = "#000000"` entries (text on colored cursor/selection backgrounds -- keeps contrast) |
+## Never commit
 
-**Key rule:** `#000000` entries in `[colors.cursor]`, `[colors.selection]`, `[colors.search.*]`, etc. are text drawn ON TOP of colored backgrounds for contrast -- do NOT change these to white.
+`~/.claude/.credentials.json`, `~/.claude.json`, `.claude/history.jsonl`, Zen profile
+DBs, `/var/lib/iwd/*.8021x` — gitignored **and** blocked by `sync.sh`'s guard. If asked
+to commit one of these explicitly, warn first.
 
-### Waybar text color chain
+## Screen rotation
 
-```
-~/.config/waybar/style.css
-  └─ @import "../omarchy/current/theme/waybar.css"   <- sets @define-color foreground
-  └─ @import "style/00-vars.css"                     <- aliases: @fg_main = @foreground
-  └─ @import "style/10-base.css"                     <- window#waybar { color: @foreground }
-```
-
-All waybar item text inherits from `window#waybar { color: @foreground }` in `10-base.css`.
-The value of `@foreground` comes from the active theme's `waybar.css`.
-
-### Files to update when changing text color in a theme
-
-All of these must be consistent:
-- `waybar.css` -- `@define-color foreground`
-- `walker.css` -- `@define-color text` and `@define-color foreground`
-- `ghostty.conf` -- `foreground =`
-- `alacritty.toml` -- `foreground =`, `bright_foreground =`, `[colors.bright] white =`
-- `kitty.conf` -- `foreground`, `color15`
-- `mako.ini` -- `text-color=`
-- `swayosd.css` -- `@define-color label`, `@define-color image`
-- `starship.toml` -- `text =`
-- `btop.theme` -- `theme[main_fg]`, `theme[title]`, `theme[graph_text]`
-
-After changing a theme, apply it live: `omarchy theme set "Theme Name"`
-
-### Current theme text colors
-
-| Theme | Foreground | Accent |
-|-------|-----------|--------|
-| Hatsune Miku | `#ffffff` | `#39c5bb` (teal) |
-| Neon Blade Runner | `#ffffff` | `#e8609a` (hot pink) |
-| Catppuccin Dark | `#cdd6f4` | Catppuccin Mocha palette |
-
-## Omarchy Bin Patches (scripts pending upstream merge)
-
-| Script | What it does |
-|--------|-------------|
-| `omarchy-hyprland-window-condensed-toggle` | Toggles condensed mode: no gaps, borders hidden on single-window workspaces |
-
-The lua toggle for condensed mode is at `.local/share/omarchy/default/hypr/toggles/window-condensed.lua`.
-Both files are installed to `~/.local/share/omarchy/` by `install.sh`.
+A bare `hyprctl keyword monitor`/equivalent resets a monitor's position and scale.
+`hypr/bindings.lua`'s `set_transform()` helper reads current geometry via
+`hl.get_monitor()` and re-applies it alongside the new transform, so rotating doesn't
+lose position/scale. This replaced the pre-4.0 `scripts/set-monitor-transform.sh` and
+`scripts/fix-monitors-on-resume.sh` (Omarchy 4 restores monitor state on resume itself).

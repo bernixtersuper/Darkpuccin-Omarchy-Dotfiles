@@ -1,4 +1,15 @@
 {
   "version": 2,
-  "plugins": {}
+  "plugins": {
+    "vercel@claude-plugins-official": [
+      {
+        "scope": "user",
+        "installPath": "/home/berni/.claude/plugins/cache/claude-plugins-official/vercel/0.56.0",
+        "version": "0.56.0",
+        "installedAt": "2026-11-24T15:33:45.660Z",
+        "lastUpdated": "2026-11-24T15:33:45.660Z",
+        "gitCommitSha": "50af4780eed8b2f69bc2290d20c670744f1e739c"
+      }
+    ]
+  }
 }
